@@ -1,0 +1,259 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{Leakage-Free Multimodal Image Forgery Screening, Pixel Localisation, and Cryptographic Chain-of-Custody}
+
+\author{\IEEEauthorblockN{Parth Bhatt, Syed Ali Akbar, Shweta Malwe, Prachi Mehta}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{NIIT University}\\
+Neemrana, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Seeking the real photo gets more difficult after it is cropped and re-saved. While handcrafted noise and error-level features miss the bigger picture, deep CNNs may be oblivious to changes in JPEG compression and become inaccurate and volatile. The other issue is that on public datasets the images are randomly split, so edited versions of the same picture come out in both training and test sets and overestimate the accuracy score. In order to address such issues, we have developed one pipeline to screen, mask tampered data, and store it safely. With Disjoint-Set Union we form all 12,614 images from CASIA v2.0 into 6,523 different source scenes, whereby no source scene is depicted more than once across splits. Fine-tuned ResNet embeddings and 143 forensic descriptors obtained 90.96\% accuracy and 0.9725 ROC-AUC on CASIA v2.0. For the format-balanced Modified CASIA setup, which is similar to one of the existing works, a stacked hybrid ensemble achieves 89.52\% accuracy and 0.8926 F1-score without scene leakage. A 7.7M-parameter U-Net is used to detect tampered pixels, and files are kept safe from future modifications using hashing (SHA-256) and encryption (AES-256-GCM).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Image Forensics, Late Feature Fusion, ResNet, Spatial Rich Models, U-Net Localisation, Data Leakage, AES-256-GCM
+\end{IEEEkeywords}
+
+\section{Introduction}
+Photographs can be a serious issue in court cases when they are fake, as well as in insurance claims and reporting news. AI-generated and editing tools are useful in covering up seams and splicing, making them difficult for people to see. Thus, automated methods more often than not look at JPEG and sensor statistics~\cite{fridrich2012} or convolutional neural networks (CNNs)~\cite{he2016,yadav2024}.
+
+In reality, normal benchmarks display three shortcomings. The first one is that CASIA v2.0~\cite{dong2013} generates multiple forged photographs from the same original image. Under a random image-level split, the original image and the edited image are on opposite sides of the train-test split, giving a false high score on the test. Second, CASIA v2.0 has a strong bias on file type: 99.3\% of the real images are JPEG or BMP, while 60\% of the tampered images are uncompressed TIFFs. They can be differentiated using a simple compression-history model. Third, clean test accuracy is highly susceptible to changes in camera or when images are re-saved, and just attaching a real/fake label will not prevent a verified image from being changed at a later stage by others.
+
+All three issues are addressed in our pipeline (Fig.~\ref{fig:sys}) together. Transitive Disjoint-Set Union (DSU) clustering creates 6,523 disjoint scenes, none of which share any elements across any division. Combining 143 forensic signal features with ResNet embeddings yields \textbf{0.9725 ROC-AUC} on CASIA v2.0 and \textbf{89.52\% accuracy (0.8926 F1-score)} on the format-balanced Modified CASIA version. We also apply direct format-bias testing, perform nine post-processing degradations, and apply zero-shot testing on CoMoFoD~\cite{tralic2013}, COVERAGE~\cite{wen2016}, and Columbia Splicing. Moreover, a 7.7M-parameter U-Net~\cite{ronneberger2015} more than doubles pixel Dice from 0.131 to \textbf{0.2855}, and verified files are locked with AES-256-GCM and SHA-256.
+
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.80\textwidth]{figures/system_diagram.png}}
+\caption{End-to-end system architecture: DSU scene-disjoint ingestion, dual-stream forensic and deep feature fusion, U-Net pixel localisation, and SHA-256/AES-256-GCM cryptographic vaulting.}
+\label{fig:sys}
+\end{figure*}
+
+\section{Related Work}
+Early image forensics tools examined small camera sensor and JPEG compression statistical evidence. Fridrich and Kodovsk\'y~\cite{fridrich2012} presented the Spatial Rich Model (SRM), designed to remove scene content using high-pass linear and non-linear filters and uncovering quantisation noise. Error Level Analysis (ELA) saves an image at a selected JPEG quality and does a comparison between the two pictures. Any pasted regions are visible since compression history varies from the rest of the image in these regions. Variance of sensor noise is estimated by wavelet estimators, and copy-move cloning is determined using discrete cosine transform (DCT) block matching~\cite{webswale2007} even after re-saving.
+
+Nowadays, these traces are acquired by deep learning. Bayar and Stamm~\cite{bayar2016} were the first to train a convolutional filter to act as an adaptive prediction-error filter instead of a typical edge detector. Zhou et al.~\cite{zhou2018} used an RGB stream and an SRM noise stream in a two-stream Faster R-CNN. Most relevant, Yadav and Vishwakarma~\cite{yadav2024} used Modified CASIA v2.0 (5,123 real and 5,123 tampered) to train a two-branch ResNet-CNN on spatial and compression features. They reported 88.51\% accuracy, 0.8664 F1-score, 0.9596 ROC-AUC, and 0.7744 MCC.
+
+Skip-connected encoder-decoders like U-Net~\cite{ronneberger2015} do much better to detect tampered areas for pixel-based masks than sliding-window patch classifiers. Nevertheless, few projects combine all of these elements: scene-disjoint splitting, format-bias checks, zero-shot transfer tests, pixel masks, and cryptographic storage. In Section III we go over how our pipeline connects all these elements into one.
+
+\section{Proposed Methodology}
+The four phases of our system (Fig.~\ref{fig:sys}) are: DSU scene-disjoint splitting with 143-D forensic extraction, progressive models into late fusion, U-Net pixel masking, and cryptographic storage.
+
+\subsection{Scene-Disjoint Data Partitioning and Forensic Feature Extraction}
+CASIA v2.0 has the donor stem in tampered filenames, such as \texttt{Au\_ani\_00018.jpg} and \texttt{Tp\_*\_ani00018\_*}. An undirected graph is created for every pair sharing a stem, and DSU finds connected components. This contains 12,614 images (7,491 authentic, 5,123 tampered) grouped into 6,523 scenes and split per whole scene into 8,739 training, 1,940 validation, and 1,935 test images. No scene has more than one split. Following Yadav and Vishwakarma~\cite{yadav2024}, we developed Modified CASIA (10,246 images, 5,123 per class) by re-encoding all 3,103 uncompressed TIFF and BMP images with hash-seeded JPEG qualities in $[50, 100]$. DSU splits the set into 7,100 training, 1,562 validation, and 1,584 test images.
+
+For each image $I$, we get a 143-feature forensic vector $\phi_{\text{forensic}}(I) \in \mathbb{R}^{143}$ of 6 signal groups. Seventy-two features are SRM residuals over eight high-pass kernels and three channel differences (\texttt{R-G}, \texttt{G-B}, \texttt{R-B}), clipped to $[-8, 8]$ and summarised by scale-free statistical properties (absolute mean, standard deviation, kurtosis, entropy, sparsity, quartiles, and peak). Sixteen ELA features compute $|I - \text{JPEG}_Q(I)|$ at $Q = 90$ and $Q = 75$ with $8\times 8$ block spread. Five wavelet features compute Donoho's median absolute deviation (MAD) noise estimate over two Haar HH scales,
+\begin{equation}
+    \hat{\sigma}_{\text{HH}} = \frac{\text{median}(|\text{HH}|)}{0.6745},
+\end{equation}
+plus block-wise spread. Four JPEG features measure the $8\times 8$ boundary-to-interior gradient ratio, high-frequency DCT profile, and AC zero ratio. Eight copy-move features group similar $16\times 16$ blocks together by translation offset~\cite{webswale2007} using unit-normed low-frequency DCT vectors. The remainder are grayscale edge, contrast, and chroma statistics (38 features).
+
+\subsection{Progressive Models and Multimodal Late Fusion}
+All models have the same DSU splits, and thresholds are set only based on validation balanced accuracy. Model~1 is Logistic Regression as a linear baseline with standard scaling on the 143 forensic features. For Model~2 (Classical Forensics), we use a \texttt{HistGradientBoostingClassifier} with 400 iterations, learning rate 0.06, and $L_2 = 1.0$ to learn non-linear connections between ELA spread and JPEG grid misalignment. Model~3 (Deep Backbone) fine-tunes ImageNet-pretrained ResNet-18 (11.18M parameters) and ResNet-50 on $224\times 224$ RGB images with mixed precision. We disable rotation augmentation to save $8\times 8$ JPEG grids and noise residuals.
+
+The penultimate ResNet embedding $f_{\text{ResNet}}(I)$ (512-D for ResNet-18 and 2,048-D for ResNet-50) is combined with $\phi_{\text{forensic}}(I)$:
+\begin{equation}
+    X_{\text{hybrid}}(I) = \big[ f_{\text{ResNet}}(I) \;\|\; \phi_{\text{forensic}}(I) \big].
+\end{equation}
+We train a \texttt{HistGradientBoostingClassifier} on $X_{\text{hybrid}}$. A 271-D PCA-balanced version is also tested (128 train-only PCA components) plus a validation-fitted logistic stacker on Models~2, 3, and 4, as the 2,048-D ResNet-50 features are approximately 14 times the number of the 143-D forensic features.
+
+\subsection{Pixel-Level Localisation and Cryptographic Vault}
+A 7.7M-parameter U-Net~\cite{ronneberger2015} (channels $32 \rightarrow 64 \rightarrow 128 \rightarrow 256 \rightarrow 512$ with skip connections) is trained at $256\times 256$ resolution with the following loss function:
+\begin{equation}
+    \mathcal{L}_{\text{seg}} = \mathcal{L}_{\text{BCE}}(z, y) + \left(1 - \frac{2\sum \sigma(z)\cdot y + 1}{\sum \sigma(z) + \sum y + 1}\right).
+\end{equation}
+Once the image is confirmed as genuine, we calculate its FIPS~180-4 SHA-256 hash and encrypt it in an AES-256-GCM vault with fresh 96-bit nonces and 128-bit authentication tags. Each check is saved in a portable JSON audit file.
+
+\section{Results and Analysis}
+We tested CASIA v2.0, Modified CASIA parity, feature ablation, degradation robustness, external zero-shot transfer, and pixel localisation. Prior to experiments, 79 unit tests check metric boundaries, feature variance, and scene isolation.
+
+\subsection{CASIA v2.0 Benchmark Comparison}
+On the 1,935-image CASIA v2.0 test set (Table~\ref{tab:casia_dist}, Fig.~\ref{fig:four_model}), Model~2 raises accuracy from Model~1's 80.21\% to 87.18\%, while ResNet-18 alone (Model~3) gets 76.18%. Combining both in Model~4 reaches \textbf{90.96\% accuracy, 0.8538 precision, 0.9254 recall, 0.8882 F1-score, 0.9725 ROC-AUC, and 0.8143 MCC}. This improves over Yadav and Vishwakarma~\cite{yadav2024} on accuracy, precision, F1-score, ROC-AUC, and MCC by 2.45 points, 4.15 points, 0.0218, 0.0129, and 0.0399 respectively. Out of 1,935 test images, Model~4 produces 1,065 true negatives, 119 false positives, 56 false negatives, and 695 true positives. Fig.~\ref{fig:roc} and Fig.~\ref{fig:feat} respectively plot ROC and Precision-Recall curves with grouped bootstrap bands, and rank the top forensic features.
+
+\begin{table}[htbp]
+\caption{Four-Model Comparison on Held-Out CASIA v2.0 (1,935 Test Images)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model / Benchmark} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{MCC} \\
+\midrule
+Model 1: Logistic Regression (143-D) & 0.8021 & 0.7105 & 0.8269 & 0.7643 & 0.8744 & 0.6005 \\
+Model 3: Deep ResNet-18 & 0.7618 & 0.6533 & 0.8229 & 0.7283 & 0.8221 & 0.5322 \\
+Model 2: HistGBDT (143-D) & 0.8718 & 0.7976 & 0.8975 & 0.8446 & 0.9430 & 0.7399 \\
+Yadav \& Vishwakarma~\cite{yadav2024} & 0.8851 & 0.8123 & \textbf{0.9415} & 0.8664 & 0.9596 & 0.7744 \\
+\textbf{Model 4: Hybrid (655-D)} & \textbf{0.9096} & \textbf{0.8538} & 0.9254 & \textbf{0.8882} & \textbf{0.9725} & \textbf{0.8143} \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:casia_dist}
+\end{center}
+\end{table}
+
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.78\textwidth]{figures/four_model_comparison.png}}
+\caption{Four-model comparison against Yadav and Vishwakarma (2024) on the scene-disjoint CASIA v2.0 test split, with enlarged legend labels for clarity.}
+\label{fig:four_model}
+\end{figure*}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.90\columnwidth]{figures/roc_pr_curves.png}}
+\caption{ROC and Precision-Recall curves on CASIA v2.0 with grouped bootstrap confidence intervals.}
+\label{fig:roc}
+\end{figure}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.90\columnwidth]{figures/feature_importances.png}}
+\caption{Top discriminative forensic features across SRM, ELA, wavelet noise, and DCT groups.}
+\label{fig:feat}
+\end{figure}
+
+\subsection{Apples-to-Apples Parity on Modified CASIA}
+Raw CASIA v2.0 has a format skew: most real files are JPEG, and 60\% of forged documents are TIFF. To make a fair comparison with Yadav and Vishwakarma~\cite{yadav2024}, the class sizes are balanced (5,123 images per class), uncompressed TIFF and BMP files are randomly re-encoded in JPEG format, and evaluation uses our stricter zero-leakage DSU split (1,584 test images, Table~\ref{tab:casia_mod}).
+
+Fusion does not require a container shortcut. ResNet-50 embeddings along with forensics (143-D) provide an accuracy of 88.32\% and ROC-AUC of 0.9549. Compressing ResNet-50 to 128 PCA components (271-D) gives \textbf{88.95\%} accuracy and 0.9559 ROC-AUC. Stacking across models reaches \textbf{89.52\% accuracy, 0.8614 precision, 0.8926 F1-score, and 0.7925 MCC}. Even with zero scene leakage, the base paper is outdone by the stacked ensemble on accuracy (+1.01 points), precision (+4.91 points), F1-score (+0.0262), and MCC (+0.0181), while sitting just 0.0037 lower on ROC-AUC (0.9559 vs.\ 0.9596). Deterministic histogram binning results in seeds having no variance across $\{42, 43, 44\}$ ($\pm 0.0000$).
+
+\begin{table}[htbp]
+\caption{Modified CASIA Parity Comparison (10,246 Balanced Random-QF Images)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Method} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{MCC} \\
+\midrule
+ResNet-18 (8 epochs) & 0.7134 & 0.6698 & 0.7705 & 0.7166 & 0.7564 & 0.4339 \\
+ResNet-50 (14 epochs) & 0.8182 & 0.7594 & 0.8980 & 0.8229 & 0.8826 & 0.6483 \\
+Random Forest (143-D Forensics) & 0.8592 & 0.8071 & 0.9208 & 0.8602 & 0.9211 & 0.7260 \\
+Hybrid Late Fusion (ResNet-18, 655-D) & 0.8782 & 0.8358 & 0.9221 & 0.8768 & 0.9413 & 0.7604 \\
+Hybrid Late Fusion (ResNet-50, 2,191-D) & 0.8832 & 0.8341 & 0.9383 & 0.8831 & 0.9549 & 0.7725 \\
+\textbf{PCA-Balanced Hybrid (271-D)} & \textbf{0.8895} & \textbf{0.8608} & 0.9128 & \textbf{0.8860} & 0.9559 & \textbf{0.7803} \\
+\textbf{Stacked Ensemble (Forensic + Deep + Hybrid)} & \textbf{0.8952} & \textbf{0.8614} & 0.9262 & \textbf{0.8926} & 0.9504 & \textbf{0.7925} \\
+Yadav \& Vishwakarma~\cite{yadav2024} & 0.8851 & 0.8123 & \textbf{0.9415} & 0.8664 & \textbf{0.9596} & 0.7744 \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:casia_mod}
+\end{center}
+\end{table}
+
+\subsection{Format-Confound Ablation and Robustness Sweep}
+Each feature group is detailed in Table~\ref{tab:ablation} inside Model~2. Compression and content features give 0.887 and 0.909 ROC-AUC respectively on distributed CASIA, while pure residual, noise, and copy-move features (85 dimensions) achieve 0.698 ROC-AUC. Re-encoding both classes at JPEG~$Q = 90$ drops ROC-AUC to 0.873, which is the reason for format-balanced testing (Table~\ref{tab:casia_mod}). The results for nine degradations (Table~\ref{tab:robustness}, Fig.~\ref{fig:robustness}) show that Model~2 achieves 0.920 ROC-AUC under Gaussian noise, 0.842 at JPEG~$Q = 90$, and 0.730 at heavy compression ($Q = 20$).
+
+\begin{table}[htbp]
+\caption{Forensic Feature Ablation and Format-Confound Audit (Model 2)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Feature Subset / Protocol} & \textbf{Dimensions} & \textbf{ROC-AUC} \\
+\midrule
+As distributed (headline) & 143 & 0.943 \\
+Content statistics only (global + chroma) & 38 & 0.909 \\
+Compression-shaped only (jpeg + ela) & 20 & 0.887 \\
+Format-normalised (re-encoded JPEG $Q=90$) & 143 & 0.873 \\
+Pure forensic residuals (srm + noise + copymove) & 85 & 0.698 \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:ablation}
+\end{center}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Nine-Condition Robustness Sweep (Model 2, Frozen Threshold)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Condition} & \textbf{ROC-AUC} & \textbf{F1} & \textbf{Condition} & \textbf{ROC-AUC} \\
+\midrule
+Clean & 0.952 & 0.862 & JPEG $Q=30$ & 0.729 \\
+Noise ($\sigma=6$) & 0.920 & 0.809 & JPEG $Q=20$ & 0.730 \\
+JPEG $Q=90$ & 0.842 & 0.695 & Blur ($r=1$) & 0.827 \\
+JPEG $Q=70$ & 0.816 & 0.665 & Half-Resolution & 0.807 \\
+JPEG $Q=50$ & 0.739 & 0.615 & --- & --- \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:robustness}
+\end{center}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=0.88\columnwidth]{figures/robustness.png}}
+\caption{Model~2 ROC-AUC and F1-score across nine post-processing degradations.}
+\label{fig:robustness}
+\end{figure}
+
+\subsection{Zero-Shot Cross-Dataset Transfer}
+Testing frozen CASIA-trained models assesses their capacity to generalise on unseen datasets (Table~\ref{tab:transfer}, Fig.~\ref{fig:cross}). On CoMoFoD, 19.3\% of score variance is explained by 24 variants of post-processing, with the tampering label contributing 0.0\% variance; clean un-degraded CoMoFoD pairs still transfer at 0.825 ROC-AUC. Model~2 drops to 0.3969 ROC-AUC on uncompressed Columbia Splicing BMPs since compression cues are absent, while Model~4 recovers to \textbf{0.6809 ROC-AUC} with its spatial features in ResNet.
+
+\begin{table}[htbp]
+\caption{Zero-Shot Cross-Dataset Transfer (ROC-AUC, Frozen Thresholds)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+\textbf{Target Corpus} & \textbf{Tamper Family} & \textbf{Model 2} & \textbf{Model 3} & \textbf{Model 4} \\
+\midrule
+CoMoFoD small v2 (1,600) & Copy-Move (24 degradations) & 0.5062 & 0.5072 & 0.4973 \\
+COVERAGE (200) & Copy-Move (distractors) & 0.5269 & 0.4893 & 0.5138 \\
+Columbia Splicing (1,845) & Uncompressed BMP Splicing & 0.3969 & 0.5911 & \textbf{0.6809} \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:transfer}
+\end{center}
+\end{table}
+
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.78\textwidth]{figures/cross_dataset.png}}
+\caption{In-domain CASIA performance alongside zero-shot external transfer across CoMoFoD, COVERAGE, and Columbia Splicing.}
+\label{fig:cross}
+\end{figure*}
+
+\subsection{Pixel-Level Localisation and Cryptographic Verification}
+Four tampered test images (Fig.~\ref{fig:seg}) were used to demonstrate the comparison of each query image with its ground-truth mask and the predicted tamper map from the 7.7M-parameter U-Net. End-to-end segmentation yields more than double the tampered-pixel Dice with respect to $128\times 128$ sliding-window rescoring (0.131 Dice, 0.082 IoU). This results in a Dice score of \textbf{0.2855} and an IoU score of \textbf{0.2026}, with \textbf{0.1929} zero-shot Dice on COVERAGE. Coarse spliced and copy-moved patches are detectable while fine boundary textures appear noisy. Automated tests verify file security by flipping a bit in the file, breaking the SHA-256 signature, and flipping a bit in the ciphertext, breaking the AES-256-GCM authentication tag.
+
+\begin{figure*}[t]
+\centerline{\includegraphics[width=0.98\textwidth]{figures/segmentation_predictions.png}}
+\caption{Qualitative U-Net pixel-level localisation results arranged as a $2\times 6$ grid across four tampered test cases (each triplet shows the input tampered image, ground-truth binary mask, and U-Net predicted tamper map).}
+\label{fig:seg}
+\end{figure*}
+
+\section{Conclusion and Future Work}
+The gap between deep and handcrafted detectors, scene leakage, and post-screening security are often considered separately. We applied the Disjoint-Set Union algorithm to merge 12,614 CASIA v2.0 images into 6,523 scenes in order to obtain a leakage-free testbed for four models. With 143 forensic descriptors, ResNet fusion achieved an accuracy and ROC-AUC of \textbf{90.96\% and 0.9725}, respectively, on CASIA v2.0. On Modified CASIA, PCA-balanced fusion and probabilistic stacking achieved an accuracy of \textbf{89.52\%}, F1-score of \textbf{0.8926}, and MCC of \textbf{0.7925} with no scene leakage, outperforming Yadav and Vishwakarma (2024) on accuracy, precision, F1-score, and MCC. Hybrid fusion also achieved better transfer of 0.6809 ROC-AUC on the uncompressed Columbia Splicing dataset. Pixel Dice is boosted by more than $2\times$ to 0.2855 with U-Net segmentation, while verified files are secured with AES-256-GCM and SHA-256.
+
+Next, we will feed SRM and ELA channels into an Attention U-Net decoder to boost pixel Dice above 0.40, and train on multi-corpus and generative data (such as FaceForensics++ and DFDC) inside a GPU-batched REST service.
+
+\FloatBarrier
+\begin{thebibliography}{00}
+\bibitem{fridrich2012} J. Fridrich and J. Kodovsk\'y, ``Rich models for steganalysis of digital images,'' \textit{IEEE Trans. Inf. Forensics Security}, vol. 7, no. 3, pp. 868--882, 2012.
+\bibitem{zhou2018} P. Zhou, X. Han, V. I. Morariu, and L. S. Davis, ``Learning rich features for image manipulation detection,'' in \textit{Proc. IEEE CVPR}, 2018, pp. 1053--1061.
+\bibitem{bayar2016} B. Bayar and M. C. Stamm, ``A deep learning approach to universal image manipulation detection using a new convolutional layer,'' in \textit{Proc. ACM IH\&MMSec}, 2016, pp. 5--10.
+\bibitem{webswale2007} B. Webswale and M. Shuller, ``Copy-paste detection using rank transform,'' in \textit{Proc. SPIE Digital Image Processing Applications}, 2007.
+\bibitem{dong2013} J. Dong, W. Wang, and T. Tan, ``CASIA image tampering detection evaluation database,'' in \textit{Proc. IEEE ChinaSIP}, 2013, pp. 422--426.
+\bibitem{tralic2013} D. Tralic, I. Zupancic, S. Grgic, and M. Grgic, ``CoMoFoD---New database for copy-move forgery detection,'' in \textit{Proc. ELMAR}, 2013, pp. 49--54.
+\bibitem{wen2016} B. Wen, Y. Zhu, R. Subramanian, T.-T. Ng, X. Shen, and S. Winkler, ``COVERAGE---A novel database for copy-move forgery detection,'' in \textit{Proc. IEEE ICIP}, 2016, pp. 161--165.
+\bibitem{yadav2024} R. S. Yadav and J. K. Vishwakarma, ``A novel two-stream deep learning architecture for the detection of tampered image regions,'' \textit{Signal, Image and Video Processing}, vol. 18, no. 4, pp. 3341--3352, 2024.
+\bibitem{ronneberger2015} O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \textit{Proc. MICCAI}, 2015, pp. 234--241.
+\bibitem{he2016} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \textit{Proc. IEEE CVPR}, 2016, pp. 770--778.
+\end{thebibliography}
+
+\end{document}

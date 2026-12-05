@@ -1,0 +1,150 @@
+{
+  "model": {
+    "name": "Model 4: Hybrid (ResNet-18 + 143 Forensic Features)",
+    "selected_classifier": "hist_gradient_boosting",
+    "deep_backbone": "resnet18 (ImageNet-1K fine-tuned)",
+    "feature_dim": 655,
+    "deep_dim": 512,
+    "forensic_dim": 143,
+    "threshold": 0.30999999999999994
+  },
+  "validation": {
+    "threshold": 0.30999999999999994,
+    "accuracy": 0.8738796414852753,
+    "balanced_accuracy": 0.8748785563301692,
+    "precision": 0.8446362515413071,
+    "recall": 0.906084656084656,
+    "f1": 0.8742820676451819,
+    "roc_auc": 0.9392535481245158,
+    "pr_auc": 0.928674618575382,
+    "mcc": 0.7499263567406085,
+    "confusion_matrix": [
+      [
+        680,
+        126
+      ],
+      [
+        71,
+        685
+      ]
+    ]
+  },
+  "test": {
+    "metrics": {
+      "threshold": 0.30999999999999994,
+      "accuracy": 0.8781565656565656,
+      "balanced_accuracy": 0.8806209053603282,
+      "precision": 0.8357664233576643,
+      "recall": 0.9221476510067114,
+      "f1": 0.8768347160178686,
+      "roc_auc": 0.941349161273808,
+      "pr_auc": 0.9273088985993863,
+      "mcc": 0.7604459582386259,
+      "confusion_matrix": [
+        [
+          704,
+          135
+        ],
+        [
+          58,
+          687
+        ]
+      ]
+    },
+    "per_family": {
+      "copy_move": {
+        "images": 945,
+        "forged": 106,
+        "authentic": 839,
+        "roc_auc": 0.9277329255402883,
+        "balanced_accuracy": 0.8676602874041424,
+        "mean_probability": 0.8016527719841386,
+        "recall_at_training_threshold": 0.8962264150943396
+      },
+      "splicing": {
+        "images": 1478,
+        "forged": 639,
+        "authentic": 839,
+        "roc_auc": 0.9436078795645012,
+        "balanced_accuracy": 0.8827708670244218,
+        "mean_probability": 0.8544714997562646,
+        "recall_at_training_threshold": 0.9264475743348983
+      }
+    }
+  },
+  "cross_dataset": {
+    "comofod": {
+      "available": true,
+      "images": 1600,
+      "threshold_inherited": 0.30999999999999994,
+      "metrics": {
+        "threshold": 0.30999999999999994,
+        "accuracy": 0.51875,
+        "balanced_accuracy": 0.5187499999999999,
+        "precision": 0.517162471395881,
+        "recall": 0.565,
+        "f1": 0.5400238948626045,
+        "roc_auc": 0.5239906249999999,
+        "pr_auc": 0.5125760375012445,
+        "mcc": 0.03766146659087096,
+        "confusion_matrix": [
+          [
+            378,
+            422
+          ],
+          [
+            348,
+            452
+          ]
+        ]
+      },
+      "by_tamper_type": {
+        "copy_move_combination": {
+          "images": 964,
+          "forged": 164,
+          "authentic": 800,
+          "roc_auc": 0.522923018292683,
+          "balanced_accuracy": 0.5228353658536585,
+          "mean_probability": 0.48589733890900844,
+          "recall_at_training_threshold": 0.573170731707317
+        },
+        "copy_move_distortion": {
+          "images": 956,
+          "forged": 156,
+          "authentic": 800,
+          "roc_auc": 0.535869391025641,
+          "balanced_accuracy": 0.502275641025641,
+          "mean_probability": 0.49853737975422174,
+          "recall_at_training_threshold": 0.532051282051282
+        },
+        "copy_move_rotation": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.5396835937500001,
+          "balanced_accuracy": 0.5425,
+          "mean_probability": 0.5123207889502843,
+          "recall_at_training_threshold": 0.6125
+        },
+        "copy_move_scaling": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.5104687499999999,
+          "balanced_accuracy": 0.5081249999999999,
+          "mean_probability": 0.4730135047631105,
+          "recall_at_training_threshold": 0.54375
+        },
+        "copy_move_translation": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.51133203125,
+          "balanced_accuracy": 0.5175,
+          "mean_probability": 0.47199132364149765,
+          "recall_at_training_threshold": 0.5625
+        }
+      }
+    }
+  }
+}

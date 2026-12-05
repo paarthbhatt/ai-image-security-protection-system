@@ -1,0 +1,150 @@
+{
+  "model": {
+    "name": "Model 4: Hybrid (ResNet-18 + 143 Forensic Features)",
+    "selected_classifier": "hist_gradient_boosting",
+    "deep_backbone": "resnet18 (ImageNet-1K fine-tuned)",
+    "feature_dim": 2191,
+    "deep_dim": 2048,
+    "forensic_dim": 143,
+    "threshold": 0.32499999999999996
+  },
+  "validation": {
+    "threshold": 0.32499999999999996,
+    "accuracy": 0.8713188220230473,
+    "balanced_accuracy": 0.8726843646198486,
+    "precision": 0.8347406513872135,
+    "recall": 0.9153439153439153,
+    "f1": 0.873186119873817,
+    "roc_auc": 0.9407535415599931,
+    "pr_auc": 0.9323021901047742,
+    "mcc": 0.7463977726066012,
+    "confusion_matrix": [
+      [
+        669,
+        137
+      ],
+      [
+        64,
+        692
+      ]
+    ]
+  },
+  "test": {
+    "metrics": {
+      "threshold": 0.32499999999999996,
+      "accuracy": 0.8832070707070707,
+      "balanced_accuracy": 0.886290806409036,
+      "precision": 0.834128878281623,
+      "recall": 0.938255033557047,
+      "f1": 0.883133291219204,
+      "roc_auc": 0.9548839702106215,
+      "pr_auc": 0.9474449247544067,
+      "mcc": 0.7725241442167317,
+      "confusion_matrix": [
+        [
+          700,
+          139
+        ],
+        [
+          46,
+          699
+        ]
+      ]
+    },
+    "per_family": {
+      "copy_move": {
+        "images": 945,
+        "forged": 106,
+        "authentic": 839,
+        "roc_auc": 0.9397080981401938,
+        "balanced_accuracy": 0.8794274405739088,
+        "mean_probability": 0.819859019537646,
+        "recall_at_training_threshold": 0.9245283018867925
+      },
+      "splicing": {
+        "images": 1478,
+        "forged": 639,
+        "authentic": 839,
+        "roc_auc": 0.9574014075180789,
+        "balanced_accuracy": 0.8874293303190884,
+        "mean_probability": 0.8806986527892999,
+        "recall_at_training_threshold": 0.9405320813771518
+      }
+    }
+  },
+  "cross_dataset": {
+    "comofod": {
+      "available": true,
+      "images": 1600,
+      "threshold_inherited": 0.32499999999999996,
+      "metrics": {
+        "threshold": 0.32499999999999996,
+        "accuracy": 0.52375,
+        "balanced_accuracy": 0.5237499999999999,
+        "precision": 0.5193877551020408,
+        "recall": 0.63625,
+        "f1": 0.5719101123595506,
+        "roc_auc": 0.52211328125,
+        "pr_auc": 0.5110908545777044,
+        "mcc": 0.048750010550124616,
+        "confusion_matrix": [
+          [
+            329,
+            471
+          ],
+          [
+            291,
+            509
+          ]
+        ]
+      },
+      "by_tamper_type": {
+        "copy_move_combination": {
+          "images": 964,
+          "forged": 164,
+          "authentic": 800,
+          "roc_auc": 0.5189824695121951,
+          "balanced_accuracy": 0.531844512195122,
+          "mean_probability": 0.5386081718341548,
+          "recall_at_training_threshold": 0.6524390243902439
+        },
+        "copy_move_distortion": {
+          "images": 956,
+          "forged": 156,
+          "authentic": 800,
+          "roc_auc": 0.5432692307692307,
+          "balanced_accuracy": 0.5229326923076922,
+          "mean_probability": 0.5542105826916139,
+          "recall_at_training_threshold": 0.6346153846153846
+        },
+        "copy_move_rotation": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.5451484375,
+          "balanced_accuracy": 0.54,
+          "mean_probability": 0.565883066345766,
+          "recall_at_training_threshold": 0.66875
+        },
+        "copy_move_scaling": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.498015625,
+          "balanced_accuracy": 0.5025,
+          "mean_probability": 0.5098798952688489,
+          "recall_at_training_threshold": 0.59375
+        },
+        "copy_move_translation": {
+          "images": 960,
+          "forged": 160,
+          "authentic": 800,
+          "roc_auc": 0.5057578125000001,
+          "balanced_accuracy": 0.52125,
+          "mean_probability": 0.523376421453048,
+          "recall_at_training_threshold": 0.63125
+        }
+      }
+    }
+  }
+}

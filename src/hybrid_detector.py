@@ -68,6 +68,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cross-variants", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0,
                         help="Row cap per fold for smoke testing.")
+    parser.add_argument("--architecture", default="resnet18", choices=["resnet18", "resnet50"],
+                        help="Deep backbone architecture matching the Model 3 checkpoint.")
     return parser.parse_args()
 
 
@@ -90,18 +92,19 @@ class SimpleImageDataset(Dataset):
         return self.transform(img)
 
 
-def load_feature_extractor(checkpoint_path: Path, device: torch.device):
-    """Loads ResNet-18 checkpoint from Model 3 and strips the classification head."""
+def load_feature_extractor(checkpoint_path: Path, device: torch.device, architecture: str = "resnet18"):
+    """Loads ResNet checkpoint from Model 3 and strips the classification head."""
     from torchvision import models
 
     payload = torch.load(checkpoint_path, map_location=device, weights_only=False)
     state_dict = payload["state_dict"] if "state_dict" in payload else payload
 
-    model = models.resnet18(weights=None)
+    builder = models.resnet50 if architecture == "resnet50" else models.resnet18
+    model = builder(weights=None)
     model.fc = torch.nn.Linear(model.fc.in_features, 1)
     model.load_state_dict(state_dict)
 
-    # Replace fc with Identity to output 512-dim embedding
+    # Replace fc with Identity to output penultimate embedding (512-dim or 2048-dim)
     model.fc = torch.nn.Identity()
     model.eval()
     return model.to(device)
@@ -175,12 +178,12 @@ def main() -> int:
         raise SystemExit(f"Mismatch: frame has {len(frame)} rows, found {len(row_indices)} in forensic cache.")
     X_forensic = X_forensic_full[row_indices]
 
-    print(f"Loading Model 3 backbone from {ckpt_path} ...")
-    backbone = load_feature_extractor(ckpt_path, device)
+    print(f"Loading Model 3 ({args.architecture}) backbone from {ckpt_path} ...")
+    backbone = load_feature_extractor(ckpt_path, device, args.architecture)
 
     cache_dir = PROJECT_ROOT / "data" / "processed" / "arms" / "hybrid"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    deep_cache_file = cache_dir / f"deep_emb_casia_{len(frame)}.npy"
+    deep_cache_file = cache_dir / f"deep_emb_{args.architecture}_casia_{len(frame)}.npy"
 
     if deep_cache_file.exists() and args.limit == 0:
         print(f"Loading cached deep embeddings from {deep_cache_file} ...")
@@ -269,7 +272,7 @@ def main() -> int:
         comofod_forensic_path = PROJECT_ROOT / "data" / "processed" / "features_cross_comofod.npz"
         comofod_forensic = _cached_matrix(comofod_forensic_path, comofod_frame, feature_names())
 
-        comofod_deep_cache = cache_dir / f"deep_emb_comofod_{len(comofod_frame)}.npy"
+        comofod_deep_cache = cache_dir / f"deep_emb_{args.architecture}_comofod_{len(comofod_frame)}.npy"
         if comofod_deep_cache.exists() and args.limit == 0:
             comofod_deep = np.load(comofod_deep_cache)
         else:
