@@ -21,6 +21,7 @@ protection.
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common setup, dataset, GPU, and cache issues |
 | [GLOSSARY.md](GLOSSARY.md) | Terms, metrics, and file/artifact names |
 | [ROADMAP.md](ROADMAP.md) | Current limitations and suggested next work |
+| [ARTIFACTS.md](ARTIFACTS.md) | Evidence ledger mapping outputs to scripts |
 
 ## Research and protocol documents
 
